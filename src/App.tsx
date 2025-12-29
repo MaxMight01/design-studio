@@ -1,6 +1,6 @@
 // App.tsx - Design Studio Measurement Tool
 import { useState, useCallback, useRef, useEffect, useSyncExternalStore } from 'react';
-import { ThreeCanvas, FloatingToolbar, CollapsibleSidebar, GridControls } from './components';
+import { ThreeCanvas, FloatingToolbar, CollapsibleSidebar, GridControls, ObjectLibrarySidebar } from './components';
 import type { ThreeCanvasHandle } from './components';
 import type { Measurement } from './systems/MeasurementSystem';
 import { toolRegistry } from './systems/ToolRegistry';
@@ -41,6 +41,7 @@ function App() {
   const [selectedMeasurementId, setSelectedMeasurementId] = useState<string | null>(null);
   const [hoveredMeasurementId, setHoveredMeasurementId] = useState<string | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isObjectLibraryOpen, setIsObjectLibraryOpen] = useState(true);
 
   // Subscribe to tool registry for active tool - this ensures sync between keyboard and toolbar
   const activeToolId = useSyncExternalStore(
@@ -190,6 +191,12 @@ function App() {
 
       {/* Grid Controls - Bottom Left */}
       <GridControls />
+
+      {/* Object Library Sidebar - Left */}
+      <ObjectLibrarySidebar
+        isOpen={isObjectLibraryOpen}
+        onToggle={() => setIsObjectLibraryOpen(!isObjectLibraryOpen)}
+      />
 
       {/* Collapsible Sidebar - Right */}
       <CollapsibleSidebar

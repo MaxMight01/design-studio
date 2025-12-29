@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CameraSystem } from '../systems/CameraSystem';
 import { MeasurementSystem } from '../systems/MeasurementSystem';
 import { gridSystem } from '../systems/GridSystem';
+import { referenceObjectSystem } from '../systems/ReferenceObjectSystem';
 import type { Measurement } from '../systems/MeasurementSystem';
 import { EVENT_TYPES } from '../Events';
 
@@ -86,6 +87,9 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(
 
       // Initialize grid system (manages grid visualization)
       gridSystem.init(scene);
+
+      // Initialize reference object system (manages spawned reference objects)
+      referenceObjectSystem.init(scene);
 
       // Create invisible clickable surfaces for 3D interaction
       // These surfaces form a 3D box that users can click on
@@ -193,6 +197,9 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(
         
         // Dispose grid system
         gridSystem.dispose();
+
+        // Dispose reference object system
+        referenceObjectSystem.dispose();
         
         // Dispose clickable surfaces
         clickableSurfacesRef.current.forEach(surface => {
@@ -268,7 +275,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(
 
     // Raycast to get world position, snapped to grid vertices in 3D
     const getWorldPosition = useCallback((clientX: number, clientY: number): THREE.Vector3 | null => {
-      if (!containerRef.current || !cameraRef.current || clickableSurfacesRef.current.length === 0) return null;
+      if (!containerRef.current || !cameraRef.current) return null;
 
       const rect = containerRef.current.getBoundingClientRect();
       const x = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -280,15 +287,18 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(
       const mouse = new THREE.Vector2(x, y);
       raycasterRef.current.setFromCamera(mouse, cameraRef.current);
 
-      // Raycast against all clickable surfaces
-      const intersects = raycasterRef.current.intersectObjects(clickableSurfacesRef.current);
-      if (intersects.length > 0) {
-        const rawPoint = intersects[0].point.clone();
-        // Snap to nearest grid vertex in 3D space
-        return gridSystem.snapToVertex(rawPoint);
-      }
+      // Get ray origin and direction
+      const rayOrigin = raycasterRef.current.ray.origin.clone();
+      const rayDirection = raycasterRef.current.ray.direction.clone().normalize();
 
-      return null;
+      // Find the grid vertex closest to the ray, prioritizing vertices near the camera
+      // Use a tolerance based on grid spacing to determine "close to ray"
+      const spacing = gridSystem.getSpacing();
+      const tolerance = spacing * 0.6; // Slightly more than half a cell
+      
+      const snappedVertex = gridSystem.snapToVertexAlongRay(rayOrigin, rayDirection, tolerance);
+      
+      return snappedVertex;
     }, []);
 
     // Mouse event handlers

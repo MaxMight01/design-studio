@@ -168,6 +168,66 @@ class GridSystem {
   }
 
   /**
+   * Find the grid vertex closest to the ray that's also closest to the camera.
+   * This iterates through grid vertices, finds those near the ray, and returns
+   * the one closest to the ray origin (camera).
+   * 
+   * @param rayOrigin - The ray origin (camera position)
+   * @param rayDirection - The normalized ray direction
+   * @param screenTolerance - Max perpendicular distance from ray to consider a vertex
+   * @returns The best vertex or null if none found
+   */
+  snapToVertexAlongRay(rayOrigin: THREE.Vector3, rayDirection: THREE.Vector3, screenTolerance: number = 0.5): THREE.Vector3 | null {
+    const spacing = this.config.spacing;
+    const halfSize = this.config.size / 2;
+    
+    let bestVertex: THREE.Vector3 | null = null;
+    let bestDistanceAlongRay = Infinity;
+    let bestPerpendicularDist = Infinity;
+
+    // Iterate through all grid vertices within bounds
+    // For efficiency, we only check vertices in the visible region
+    const numDivisions = Math.floor(this.config.size / spacing);
+    
+    for (let i = 0; i <= numDivisions; i++) {
+      for (let j = 0; j <= numDivisions; j++) {
+        for (let k = 0; k <= numDivisions; k++) {
+          const vertex = new THREE.Vector3(
+            -halfSize + i * spacing,
+            -halfSize + j * spacing,
+            -halfSize + k * spacing
+          );
+
+          // Calculate the closest point on the ray to this vertex
+          const toVertex = vertex.clone().sub(rayOrigin);
+          const distanceAlongRay = toVertex.dot(rayDirection);
+          
+          // Skip vertices behind the camera or too close (within 5m)
+          if (distanceAlongRay < 5) continue;
+
+          // Calculate perpendicular distance from vertex to ray
+          const closestPointOnRay = rayOrigin.clone().add(rayDirection.clone().multiplyScalar(distanceAlongRay));
+          const perpendicularDist = vertex.distanceTo(closestPointOnRay);
+
+          // Check if this vertex is close enough to the ray
+          if (perpendicularDist <= screenTolerance) {
+            // Prefer vertex closest to camera (smallest distanceAlongRay)
+            // If similar distance along ray, prefer closest perpendicular distance
+            if (distanceAlongRay < bestDistanceAlongRay - 0.01 || 
+                (Math.abs(distanceAlongRay - bestDistanceAlongRay) < 0.01 && perpendicularDist < bestPerpendicularDist)) {
+              bestDistanceAlongRay = distanceAlongRay;
+              bestPerpendicularDist = perpendicularDist;
+              bestVertex = vertex;
+            }
+          }
+        }
+      }
+    }
+
+    return bestVertex;
+  }
+
+  /**
    * Get the nearest grid vertex to a position within a threshold.
    * Returns null if no vertex is within the threshold.
    */
@@ -297,6 +357,7 @@ class GridSystem {
     this.gridXY.rotation.x = Math.PI / 2;
     this.gridXY.position.z = 0;
     this.gridXY.name = 'grid-xy';
+    this.applyGridTransparency(this.gridXY);
     this.gridGroup.add(this.gridXY);
 
     // XZ Plane (at Y=0) - horizontal ground plane
@@ -308,6 +369,7 @@ class GridSystem {
     );
     this.gridXZ.position.y = 0;
     this.gridXZ.name = 'grid-xz';
+    this.applyGridTransparency(this.gridXZ);
     this.gridGroup.add(this.gridXZ);
 
     // YZ Plane (at X=0) - vertical side plane
@@ -320,6 +382,7 @@ class GridSystem {
     this.gridYZ.rotation.z = Math.PI / 2;
     this.gridYZ.position.x = 0;
     this.gridYZ.name = 'grid-yz';
+    this.applyGridTransparency(this.gridYZ);
     this.gridGroup.add(this.gridYZ);
 
     // Apply current visibility state
@@ -334,11 +397,22 @@ class GridSystem {
     const boxEdges = new THREE.EdgesGeometry(boxGeometry);
     const boxLines = new THREE.LineSegments(
       boxEdges,
-      new THREE.LineBasicMaterial({ color: 0xaaaaaa, transparent: true, opacity: 0.3 })
+      new THREE.LineBasicMaterial({ color: 0xaaaaaa, transparent: true, opacity: 0.15 })
     );
     this.gridGroup.add(boxLines);
     
     this.scene.add(this.gridGroup);
+  }
+
+  private applyGridTransparency(grid: THREE.GridHelper): void {
+    // Make grid lines more transparent
+    const materials = Array.isArray(grid.material) ? grid.material : [grid.material];
+    materials.forEach((mat: THREE.Material) => {
+      if (mat instanceof THREE.LineBasicMaterial) {
+        mat.transparent = true;
+        mat.opacity = 0.4;
+      }
+    });
   }
 
   private recreateGrid(): void {

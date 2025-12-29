@@ -690,4 +690,305 @@
     width: 36px;
     height: 36px;
   }
+
+  .object-library-sidebar {
+    width: 200px;
+  }
+
+  .object-sidebar-toggle {
+    right: -40px;
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* ============ OBJECT LIBRARY SIDEBAR (LEFT) ============ */
+.object-library-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 240px;
+  height: 100vh;
+  background: var(--bg-primary);
+  border-right: 1px solid var(--border-color);
+  box-shadow: var(--shadow-lg);
+  transform: translateX(0);
+  transition: transform var(--transition-slow);
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+}
+
+.object-library-sidebar.collapsed {
+  transform: translateX(-100%);
+}
+
+/* Toggle Button (right side for left sidebar) */
+.object-sidebar-toggle {
+  position: absolute;
+  right: -44px;
+  top: 16px;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-left: none;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  cursor: pointer;
+  box-shadow: 4px 0 12px rgba(0, 0, 0, 0.08);
+  transition: all var(--transition-fast);
+}
+
+.object-sidebar-toggle:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.object-sidebar-toggle svg {
+  width: 20px;
+  height: 20px;
+  transition: transform var(--transition-normal);
+}
+
+.object-library-sidebar.collapsed .object-sidebar-toggle svg {
+  transform: rotate(180deg);
+}
+
+/* Sidebar Header */
+.object-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 16px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+}
+
+.object-sidebar-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.object-sidebar-title svg {
+  width: 18px;
+  height: 18px;
+  color: var(--primary-color);
+}
+
+.object-sidebar-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  background: var(--primary-light);
+  border-radius: 11px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--primary-color);
+}
+
+/* Sidebar Sections */
+.object-sidebar-section {
+  padding: 12px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.object-sidebar-section:last-child {
+  border-bottom: none;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.object-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.object-section-title {
+  margin: 0 0 10px 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.object-section-header .object-section-title {
+  margin-bottom: 0;
+}
+
+.object-clear-all-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.object-clear-all-btn:hover {
+  background: var(--danger-light);
+  color: var(--danger-color);
+}
+
+.object-clear-all-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Object Library Grid */
+.object-library-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.object-library-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.object-library-item:hover {
+  background: var(--bg-tertiary);
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.object-library-item:active {
+  transform: translateY(0);
+}
+
+.object-library-item .object-icon {
+  font-size: 24px;
+  color: var(--obj-color);
+}
+
+.object-library-item .object-name {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* Empty State */
+.object-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  text-align: center;
+}
+
+.object-empty-state p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.object-empty-state .hint {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+/* Spawned Objects List */
+.spawned-objects-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.spawned-object-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  transition: all var(--transition-fast);
+}
+
+.spawned-object-item:hover {
+  background: var(--bg-tertiary);
+  border-color: var(--border-hover);
+}
+
+.spawned-object-icon {
+  font-size: 18px;
+}
+
+.spawned-object-name {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spawned-object-delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  opacity: 0;
+}
+
+.spawned-object-item:hover .spawned-object-delete {
+  opacity: 1;
+}
+
+.spawned-object-delete:hover {
+  background: var(--danger-light);
+  color: var(--danger-color);
+}
+
+.spawned-object-delete svg {
+  width: 14px;
+  height: 14px;
 }
