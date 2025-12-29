@@ -1,37 +1,57 @@
-// App.tsx - SurgePV Design Studio Measurement Tool
+// App.tsx - Design Studio Measurement Tool
 import { useState, useCallback, useRef } from 'react';
-import { ThreeCanvas, MeasurementToolbar, MeasurementPanel } from './components';
+import { ThreeCanvas, FloatingToolbar, CollapsibleSidebar } from './components';
 import type { ThreeCanvasHandle } from './components';
 import type { Measurement } from './systems/MeasurementSystem';
+import { toolRegistry } from './systems/ToolRegistry';
 import './App.css';
+
+// Register measurement tool
+toolRegistry.register({
+  id: 'measure',
+  name: 'Measure',
+  icon: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M2 12h4m4 0h4m4 0h4" />
+      <path d="M6 8v8M14 8v8" />
+    </svg>
+  ),
+  shortcut: 'M',
+});
 
 function App() {
   // State for measurement tool
   const [isMeasurementActive, setIsMeasurementActive] = useState(false);
-  const [isMeasuring, setIsMeasuring] = useState(false);
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
   const [selectedMeasurementId, setSelectedMeasurementId] = useState<string | null>(null);
+  const [hoveredMeasurementId, setHoveredMeasurementId] = useState<string | null>(null);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
   // Ref to access the canvas and measurement system
   const canvasRef = useRef<ThreeCanvasHandle>(null);
 
-  // Toggle measurement mode
-  const handleToggleMeasurement = useCallback(() => {
-    setIsMeasurementActive((prev) => !prev);
-    if (isMeasurementActive) {
-      setIsMeasuring(false);
+  // Handle tool activation from toolbar
+  const handleToolActivate = useCallback((toolId: string) => {
+    if (toolId === 'measure') {
+      setIsMeasurementActive(true);
     }
-  }, [isMeasurementActive]);
+  }, []);
+
+  // Handle tool deactivation
+  const handleToolDeactivate = useCallback((toolId: string) => {
+    if (toolId === 'measure') {
+      setIsMeasurementActive(false);
+    }
+  }, []);
 
   // Handle measurement completion
   const handleMeasurementComplete = useCallback((measurement: Measurement) => {
     setMeasurements((prev) => [...prev, measurement]);
-    setIsMeasuring(false);
   }, []);
 
   // Handle measurement cancel
   const handleMeasurementCancel = useCallback(() => {
-    setIsMeasuring(false);
+    // Measurement was cancelled - could show user feedback here
   }, []);
 
   // Handle measurements change
@@ -70,70 +90,44 @@ function App() {
     }
   }, [selectedMeasurementId]);
 
+  // Handle sidebar hover for bi-directional highlighting
+  const handleMeasurementHover = useCallback((id: string | null) => {
+    setHoveredMeasurementId(id);
+  }, []);
+
   return (
     <div className="app">
-      {/* Header */}
-      <header className="app-header">
-        <div className="header-brand">
-          <svg className="brand-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="5" />
-            <line x1="12" y1="1" x2="12" y2="3" />
-            <line x1="12" y1="21" x2="12" y2="23" />
-            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-            <line x1="1" y1="12" x2="3" y2="12" />
-            <line x1="21" y1="12" x2="23" y2="12" />
-            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-          </svg>
-          <h1 className="brand-name">SurgePV Design Studio</h1>
-        </div>
-        <nav className="header-nav">
-          <span className="nav-item active">Measurement Tool</span>
-        </nav>
-      </header>
-
-      {/* Main Content */}
+      {/* Main Canvas Area - Full Screen */}
       <main className="app-main">
-        {/* Left Sidebar - Toolbar */}
-        <aside className="app-sidebar left">
-          <MeasurementToolbar
-            isMeasurementActive={isMeasurementActive}
-            isMeasuring={isMeasuring}
-            measurementCount={measurements.length}
-            onToggleMeasurement={handleToggleMeasurement}
-            onClearAll={handleClearAll}
-          />
-        </aside>
-
-        {/* Canvas Area */}
-        <section className="app-canvas">
-          <ThreeCanvas
-            ref={canvasRef}
-            isMeasurementActive={isMeasurementActive}
-            onMeasurementComplete={handleMeasurementComplete}
-            onMeasurementCancel={handleMeasurementCancel}
-            onMeasurementsChange={handleMeasurementsChange}
-          />
-        </section>
-
-        {/* Right Sidebar - Measurements Panel */}
-        <aside className="app-sidebar right">
-          <MeasurementPanel
-            measurements={measurements}
-            selectedId={selectedMeasurementId}
-            onSelect={handleSelectMeasurement}
-            onDelete={handleDeleteMeasurement}
-          />
-        </aside>
+        <ThreeCanvas
+          ref={canvasRef}
+          isMeasurementActive={isMeasurementActive}
+          hoveredMeasurementId={hoveredMeasurementId}
+          onMeasurementComplete={handleMeasurementComplete}
+          onMeasurementCancel={handleMeasurementCancel}
+          onMeasurementsChange={handleMeasurementsChange}
+        />
       </main>
 
-      {/* Footer */}
-      <footer className="app-footer">
-        <span>SurgePV Design Studio © 2025</span>
-        <span className="footer-divider">|</span>
-        <span>Three.js Developer Assessment</span>
-      </footer>
+      {/* Floating Toolbar - Bottom Center */}
+      <FloatingToolbar
+        onToolActivate={handleToolActivate}
+        onToolDeactivate={handleToolDeactivate}
+        onClearAll={handleClearAll}
+        measurementCount={measurements.length}
+      />
+
+      {/* Collapsible Sidebar - Right */}
+      <CollapsibleSidebar
+        isOpen={isSidebarOpen}
+        onToggle={() => setIsSidebarOpen(!isSidebarOpen)}
+        measurements={measurements}
+        selectedId={selectedMeasurementId}
+        hoveredId={hoveredMeasurementId}
+        onSelect={handleSelectMeasurement}
+        onDelete={handleDeleteMeasurement}
+        onHover={handleMeasurementHover}
+      />
     </div>
   );
 }

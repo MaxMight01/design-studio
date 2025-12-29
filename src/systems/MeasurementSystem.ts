@@ -752,4 +752,60 @@ export class MeasurementSystem extends System {
       }
     });
   }
+
+  // ============ PUBLIC HIGHLIGHT METHODS ============
+
+  highlightMeasurementById(id: string, highlight: boolean): void {
+    this.highlightMeasurement(id, highlight);
+  }
+
+  clearHighlight(): void {
+    // Clear all highlights
+    for (const [id] of this.measurements) {
+      if (id !== this.selectedMeasurementId) {
+        this.highlightMeasurement(id, false);
+      }
+    }
+  }
+
+  // ============ FIND MEASUREMENT AT POINT ============
+
+  findMeasurementAtPoint(worldPosition: THREE.Vector3, threshold: number = 0.2): Measurement | null {
+    let closestMeasurement: Measurement | null = null;
+    let closestDistance = threshold;
+
+    for (const measurement of this.measurements.values()) {
+      // Calculate distance from point to line segment
+      const distance = this.pointToLineDistance(
+        worldPosition,
+        measurement.startPoint,
+        measurement.endPoint
+      );
+
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closestMeasurement = measurement;
+      }
+    }
+
+    return closestMeasurement;
+  }
+
+  private pointToLineDistance(
+    point: THREE.Vector3,
+    lineStart: THREE.Vector3,
+    lineEnd: THREE.Vector3
+  ): number {
+    const line = lineEnd.clone().sub(lineStart);
+    const len = line.length();
+    
+    if (len === 0) return point.distanceTo(lineStart);
+    
+    const t = Math.max(0, Math.min(1, 
+      point.clone().sub(lineStart).dot(line) / (len * len)
+    ));
+    
+    const projection = lineStart.clone().add(line.multiplyScalar(t));
+    return point.distanceTo(projection);
+  }
 }

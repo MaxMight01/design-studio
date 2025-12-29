@@ -1,31 +1,33 @@
-// ThreeCanvas.tsx - Three.js Canvas with Measurement Tool Integration
+// ThreeCanvas.tsx - Three.js Canvas with improved camera and measurement integration
 import { useRef, useEffect, useCallback, forwardRef, useImperativeHandle } from 'react';
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { CameraSystem } from '../systems/CameraSystem';
 import { MeasurementSystem } from '../systems/MeasurementSystem';
 import type { Measurement } from '../systems/MeasurementSystem';
 import { EVENT_TYPES } from '../Events';
 
 export interface ThreeCanvasHandle {
   measurementSystem: MeasurementSystem | null;
+  cameraSystem: CameraSystem | null;
   scene: THREE.Scene | null;
   camera: THREE.Camera | null;
 }
 
 interface ThreeCanvasProps {
   isMeasurementActive: boolean;
+  hoveredMeasurementId?: string | null;
   onMeasurementComplete?: (measurement: Measurement) => void;
   onMeasurementCancel?: () => void;
   onMeasurementsChange?: (measurements: Measurement[]) => void;
 }
 
 const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(
-  ({ isMeasurementActive, onMeasurementComplete, onMeasurementCancel, onMeasurementsChange }, ref) => {
+  ({ isMeasurementActive, hoveredMeasurementId, onMeasurementComplete, onMeasurementCancel, onMeasurementsChange }, ref) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const sceneRef = useRef<THREE.Scene | null>(null);
     const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
     const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
-    const controlsRef = useRef<OrbitControls | null>(null);
+    const cameraSystemRef = useRef<CameraSystem | null>(null);
     const measurementSystemRef = useRef<MeasurementSystem | null>(null);
     const raycasterRef = useRef<THREE.Raycaster>(new THREE.Raycaster());
     const groundPlaneRef = useRef<THREE.Mesh | null>(null);
@@ -34,6 +36,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(
     // Expose refs to parent
     useImperativeHandle(ref, () => ({
       measurementSystem: measurementSystemRef.current,
+      cameraSystem: cameraSystemRef.current,
       scene: sceneRef.current,
       camera: cameraRef.current,
     }));
@@ -51,36 +54,43 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(
       scene.background = new THREE.Color(0xf0f4f8);
       sceneRef.current = scene;
 
-      // Camera setup - orthographic-like perspective for engineering view
+      // Camera setup
       const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
-      camera.position.set(0, 0, 10);
+      camera.position.set(0, -10, 10);
       camera.lookAt(0, 0, 0);
       cameraRef.current = camera;
 
-      // Renderer setup
-      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      // Renderer setup with improved settings
+      const renderer = new THREE.WebGLRenderer({ 
+        antialias: true,
+        alpha: true,
+        logarithmicDepthBuffer: true // Helps with z-fighting
+      });
       renderer.setSize(width, height);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.sortObjects = true;
       container.appendChild(renderer.domElement);
       rendererRef.current = renderer;
 
-      // Orbit controls for camera manipulation
-      const controls = new OrbitControls(camera, renderer.domElement);
-      controls.enableDamping = true;
-      controls.dampingFactor = 0.05;
-      controls.screenSpacePanning = true;
-      controls.enableRotate = true;
-      controls.minDistance = 2;
-      controls.maxDistance = 50;
-      controlsRef.current = controls;
+      // Custom camera controls with focal point rotation
+      const cameraSystem = new CameraSystem(camera, renderer.domElement, {
+        enableRotate: true,
+        enablePan: true,
+        enableZoom: true,
+        dampingFactor: 0.1,
+        minDistance: 2,
+        maxDistance: 100,
+      });
+      cameraSystemRef.current = cameraSystem;
 
       // Grid helper for visual reference
-      const gridHelper = new THREE.GridHelper(20, 20, 0xcccccc, 0xe0e0e0);
-      gridHelper.rotation.x = Math.PI / 2; // Rotate to XY plane
+      const gridHelper = new THREE.GridHelper(40, 40, 0xcccccc, 0xe0e0e0);
+      gridHelper.rotation.x = Math.PI / 2;
+      gridHelper.position.z = -0.001; // Slight offset to prevent z-fighting
       scene.add(gridHelper);
 
       // Invisible ground plane for raycasting
-      const groundGeometry = new THREE.PlaneGeometry(100, 100);
+      const groundGeometry = new THREE.PlaneGeometry(200, 200);
       const groundMaterial = new THREE.MeshBasicMaterial({
         visible: false,
         side: THREE.DoubleSide,
@@ -90,20 +100,18 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(
       scene.add(groundPlane);
       groundPlaneRef.current = groundPlane;
 
-      // Add some example objects for measurement context
-    //   createExampleObjects(scene);
-
       // Axes helper
-      const axesHelper = new THREE.AxesHelper(2);
+      const axesHelper = new THREE.AxesHelper(3);
+      axesHelper.position.z = 0.001;
       scene.add(axesHelper);
 
       // Ambient light
-      const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
       scene.add(ambientLight);
 
       // Directional light
-      const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
-      directionalLight.position.set(5, 10, 5);
+      const directionalLight = new THREE.DirectionalLight(0xffffff, 0.5);
+      directionalLight.position.set(10, 10, 20);
       scene.add(directionalLight);
 
       // Initialize Measurement System
@@ -114,7 +122,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(
       // Animation loop
       const animate = () => {
         animationFrameRef.current = requestAnimationFrame(animate);
-        controls.update();
+        cameraSystem.update();
         renderer.render(scene, camera);
       };
       animate();
@@ -139,7 +147,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(
           measurementSystemRef.current.dispose();
         }
         
-        controls.dispose();
+        cameraSystem.dispose();
         renderer.dispose();
         
         if (container.contains(renderer.domElement)) {
@@ -178,19 +186,30 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(
       if (measurementSystemRef.current) {
         if (isMeasurementActive) {
           measurementSystemRef.current.activate();
-          // Disable orbit controls rotation during measurement
-          if (controlsRef.current) {
-            controlsRef.current.enableRotate = false;
+          // Disable camera rotation during measurement (preserve pan/zoom)
+          if (cameraSystemRef.current) {
+            cameraSystemRef.current.enableRotate = false;
           }
         } else {
           measurementSystemRef.current.deactivate();
-          // Re-enable orbit controls
-          if (controlsRef.current) {
-            controlsRef.current.enableRotate = true;
+          // Re-enable camera rotation
+          if (cameraSystemRef.current) {
+            cameraSystemRef.current.enableRotate = true;
           }
         }
       }
     }, [isMeasurementActive]);
+
+    // Handle hover highlight from sidebar
+    useEffect(() => {
+      if (!measurementSystemRef.current) return;
+      
+      if (hoveredMeasurementId) {
+        measurementSystemRef.current.highlightMeasurementById(hoveredMeasurementId, true);
+      } else {
+        measurementSystemRef.current.clearHighlight();
+      }
+    }, [hoveredMeasurementId]);
 
     // Raycast to get world position
     const getWorldPosition = useCallback((clientX: number, clientY: number): THREE.Vector3 | null => {
@@ -284,53 +303,6 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(
     );
   }
 );
-
-// Create example objects for demonstration
-function createExampleObjects(scene: THREE.Scene) {
-  // Solar panel placeholder - a simple rectangle
-  const panelGeometry = new THREE.PlaneGeometry(3, 2);
-  const panelMaterial = new THREE.MeshStandardMaterial({
-    color: 0x1e3a5f,
-    metalness: 0.5,
-    roughness: 0.3,
-    side: THREE.DoubleSide,
-  });
-  const panel1 = new THREE.Mesh(panelGeometry, panelMaterial);
-  panel1.position.set(-2, 0, 0.01);
-  scene.add(panel1);
-
-  const panel2 = new THREE.Mesh(panelGeometry, panelMaterial);
-  panel2.position.set(2, 0, 0.01);
-  scene.add(panel2);
-
-  // Add some reference points
-  const pointGeometry = new THREE.CircleGeometry(0.05, 16);
-  const pointMaterial = new THREE.MeshBasicMaterial({ color: 0x10b981 });
-
-  const points = [
-    [-3.5, 1, 0.02],
-    [-0.5, 1, 0.02],
-    [0.5, 1, 0.02],
-    [3.5, 1, 0.02],
-    [-3.5, -1, 0.02],
-    [-0.5, -1, 0.02],
-    [0.5, -1, 0.02],
-    [3.5, -1, 0.02],
-  ];
-
-  points.forEach((pos) => {
-    const point = new THREE.Mesh(pointGeometry, pointMaterial);
-    point.position.set(pos[0], pos[1], pos[2]);
-    scene.add(point);
-  });
-
-  // Building outline
-  const buildingGeometry = new THREE.EdgesGeometry(new THREE.PlaneGeometry(8, 5));
-  const buildingMaterial = new THREE.LineBasicMaterial({ color: 0x6b7280 });
-  const building = new THREE.LineSegments(buildingGeometry, buildingMaterial);
-  building.position.set(0, -0.5, 0.005);
-  scene.add(building);
-}
 
 ThreeCanvas.displayName = 'ThreeCanvas';
 
