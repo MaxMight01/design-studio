@@ -442,6 +442,69 @@
   color: var(--text-secondary);
 }
 
+/* ============ 3D COORDINATE EDITOR ============ */
+.measurement-details-3d {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.measurement-point-3d {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.point-label-3d {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.coordinates-row {
+  display: flex;
+  gap: 4px;
+}
+
+.coordinate-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1;
+}
+
+.coordinate-axis {
+  font-size: 10px;
+  font-weight: 700;
+  min-width: 12px;
+  text-align: center;
+}
+
+.coordinate-input {
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;
+  font-size: 11px;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  transition: all var(--transition-fast);
+}
+
+.coordinate-input:hover {
+  border-color: var(--border-hover);
+}
+
+.coordinate-input:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+}
+
 /* ============ ANIMATIONS ============ */
 @keyframes fadeIn {
   from {
@@ -483,6 +546,122 @@
 
 .sidebar-content::-webkit-scrollbar-thumb:hover {
   background: var(--border-hover);
+}
+
+/* ============ GRID CONTROLS ============ */
+.grid-controls {
+  position: fixed;
+  bottom: 24px;
+  left: 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  z-index: 1000;
+}
+
+.grid-controls-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.grid-controls-buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.grid-control-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.grid-control-btn:hover:not(:disabled) {
+  background: var(--primary-light);
+  color: var(--primary-color);
+}
+
+.grid-control-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.grid-control-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.grid-control-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.grid-spacing-value {
+  min-width: 40px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: 'Consolas', 'Monaco', monospace;
+  color: var(--text-primary);
+}
+
+.grid-controls-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--border-color);
+  margin: 0 4px;
+}
+
+.axis-toggles {
+  display: flex;
+  gap: 4px;
+}
+
+.axis-toggle-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.axis-toggle-btn:hover {
+  background: var(--bg-tertiary);
+}
+
+.axis-toggle-btn.active {
+  background: rgba(var(--axis-color), 0.1);
+}
+
+.axis-toggle-btn:active {
+  transform: scale(0.95);
 }
 
 /* ============ RESPONSIVE ADJUSTMENTS ============ */

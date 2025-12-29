@@ -113,6 +113,33 @@ class ToolRegistry {
   }
 
   /**
+   * Find a tool by its keyboard shortcut.
+   * Shortcuts are case-insensitive.
+   */
+  findToolByShortcut(key: string): Tool | undefined {
+    const upperKey = key.toUpperCase();
+    for (const tool of this.tools.values()) {
+      if (tool.shortcut?.toUpperCase() === upperKey) {
+        return tool;
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Handle keyboard shortcut - activates the tool with matching shortcut.
+   * Returns true if a tool was toggled.
+   */
+  handleShortcut(key: string): boolean {
+    const tool = this.findToolByShortcut(key);
+    if (tool) {
+      this.toggle(tool.id);
+      return true;
+    }
+    return false;
+  }
+
+  /**
    * Invalidates the cached tools array, creating a new reference.
    * Called whenever the tools state changes.
    */

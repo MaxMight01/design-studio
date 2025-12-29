@@ -3,6 +3,7 @@ import { useRef, useEffect, useCallback, forwardRef, useImperativeHandle } from 
 import * as THREE from 'three';
 import { CameraSystem } from '../systems/CameraSystem';
 import { MeasurementSystem } from '../systems/MeasurementSystem';
+import { gridSystem } from '../systems/GridSystem';
 import type { Measurement } from '../systems/MeasurementSystem';
 import { EVENT_TYPES } from '../Events';
 
@@ -30,7 +31,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(
     const cameraSystemRef = useRef<CameraSystem | null>(null);
     const measurementSystemRef = useRef<MeasurementSystem | null>(null);
     const raycasterRef = useRef<THREE.Raycaster>(new THREE.Raycaster());
-    const groundPlaneRef = useRef<THREE.Mesh | null>(null);
+    const clickableSurfacesRef = useRef<THREE.Mesh[]>([]);
     const animationFrameRef = useRef<number>(0);
 
     // Expose refs to parent
@@ -83,26 +84,69 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(
       });
       cameraSystemRef.current = cameraSystem;
 
-      // Grid helper for visual reference
-      const gridHelper = new THREE.GridHelper(40, 40, 0xcccccc, 0xe0e0e0);
-      gridHelper.rotation.x = Math.PI / 2;
-      gridHelper.position.z = -0.001; // Slight offset to prevent z-fighting
-      scene.add(gridHelper);
+      // Initialize grid system (manages grid visualization)
+      gridSystem.init(scene);
 
-      // Invisible ground plane for raycasting
-      const groundGeometry = new THREE.PlaneGeometry(200, 200);
-      const groundMaterial = new THREE.MeshBasicMaterial({
+      // Create invisible clickable surfaces for 3D interaction
+      // These surfaces form a 3D box that users can click on
+      const gridSize = 40;
+      const surfaceMaterial = new THREE.MeshBasicMaterial({
         visible: false,
         side: THREE.DoubleSide,
       });
-      const groundPlane = new THREE.Mesh(groundGeometry, groundMaterial);
-      groundPlane.name = 'ground';
-      scene.add(groundPlane);
-      groundPlaneRef.current = groundPlane;
+
+      // Create 6 faces of the 3D grid cube
+      const planeGeometry = new THREE.PlaneGeometry(gridSize, gridSize);
+      
+      // Front face (XY plane at Z = gridSize/2)
+      const frontFace = new THREE.Mesh(planeGeometry.clone(), surfaceMaterial.clone());
+      frontFace.position.z = gridSize / 2;
+      frontFace.name = 'clickable-front';
+      scene.add(frontFace);
+      clickableSurfacesRef.current.push(frontFace);
+
+      // Back face (XY plane at Z = -gridSize/2)
+      const backFace = new THREE.Mesh(planeGeometry.clone(), surfaceMaterial.clone());
+      backFace.position.z = -gridSize / 2;
+      backFace.rotation.y = Math.PI;
+      backFace.name = 'clickable-back';
+      scene.add(backFace);
+      clickableSurfacesRef.current.push(backFace);
+
+      // Top face (XZ plane at Y = gridSize/2)
+      const topFace = new THREE.Mesh(planeGeometry.clone(), surfaceMaterial.clone());
+      topFace.position.y = gridSize / 2;
+      topFace.rotation.x = -Math.PI / 2;
+      topFace.name = 'clickable-top';
+      scene.add(topFace);
+      clickableSurfacesRef.current.push(topFace);
+
+      // Bottom face (XZ plane at Y = -gridSize/2)
+      const bottomFace = new THREE.Mesh(planeGeometry.clone(), surfaceMaterial.clone());
+      bottomFace.position.y = -gridSize / 2;
+      bottomFace.rotation.x = Math.PI / 2;
+      bottomFace.name = 'clickable-bottom';
+      scene.add(bottomFace);
+      clickableSurfacesRef.current.push(bottomFace);
+
+      // Right face (YZ plane at X = gridSize/2)
+      const rightFace = new THREE.Mesh(planeGeometry.clone(), surfaceMaterial.clone());
+      rightFace.position.x = gridSize / 2;
+      rightFace.rotation.y = Math.PI / 2;
+      rightFace.name = 'clickable-right';
+      scene.add(rightFace);
+      clickableSurfacesRef.current.push(rightFace);
+
+      // Left face (YZ plane at X = -gridSize/2)
+      const leftFace = new THREE.Mesh(planeGeometry.clone(), surfaceMaterial.clone());
+      leftFace.position.x = -gridSize / 2;
+      leftFace.rotation.y = -Math.PI / 2;
+      leftFace.name = 'clickable-left';
+      scene.add(leftFace);
+      clickableSurfacesRef.current.push(leftFace);
 
       // Axes helper
       const axesHelper = new THREE.AxesHelper(3);
-      axesHelper.position.z = 0.001;
       scene.add(axesHelper);
 
       // Ambient light
@@ -146,6 +190,17 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(
         if (measurementSystemRef.current) {
           measurementSystemRef.current.dispose();
         }
+        
+        // Dispose grid system
+        gridSystem.dispose();
+        
+        // Dispose clickable surfaces
+        clickableSurfacesRef.current.forEach(surface => {
+          scene.remove(surface);
+          surface.geometry.dispose();
+          (surface.material as THREE.Material).dispose();
+        });
+        clickableSurfacesRef.current = [];
         
         cameraSystem.dispose();
         renderer.dispose();
@@ -211,20 +266,26 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(
       }
     }, [hoveredMeasurementId]);
 
-    // Raycast to get world position
+    // Raycast to get world position, snapped to grid vertices in 3D
     const getWorldPosition = useCallback((clientX: number, clientY: number): THREE.Vector3 | null => {
-      if (!containerRef.current || !cameraRef.current || !groundPlaneRef.current) return null;
+      if (!containerRef.current || !cameraRef.current || clickableSurfacesRef.current.length === 0) return null;
 
       const rect = containerRef.current.getBoundingClientRect();
       const x = ((clientX - rect.left) / rect.width) * 2 - 1;
       const y = -((clientY - rect.top) / rect.height) * 2 + 1;
 
+      // Ensure camera matrices are up to date before raycasting
+      cameraRef.current.updateMatrixWorld();
+
       const mouse = new THREE.Vector2(x, y);
       raycasterRef.current.setFromCamera(mouse, cameraRef.current);
 
-      const intersects = raycasterRef.current.intersectObject(groundPlaneRef.current);
+      // Raycast against all clickable surfaces
+      const intersects = raycasterRef.current.intersectObjects(clickableSurfacesRef.current);
       if (intersects.length > 0) {
-        return intersects[0].point.clone();
+        const rawPoint = intersects[0].point.clone();
+        // Snap to nearest grid vertex in 3D space
+        return gridSystem.snapToVertex(rawPoint);
       }
 
       return null;

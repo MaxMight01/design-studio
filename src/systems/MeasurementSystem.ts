@@ -260,13 +260,13 @@ export class MeasurementSystem extends System {
 
   private handleClick(
     worldPosition: THREE.Vector3,
-    shiftKey: boolean,
-    ctrlKey: boolean
+    _shiftKey: boolean,
+    _ctrlKey: boolean
   ): void {
     if (!worldPosition) return;
 
-    // Apply snapping if modifier keys are held
-    const snappedPosition = this.applySnapping(worldPosition.clone(), shiftKey, ctrlKey);
+    // Position is already snapped to grid vertex by ThreeCanvas
+    const snappedPosition = worldPosition.clone();
 
     if (!this.isMeasuring) {
       // First click: set start point
@@ -286,13 +286,13 @@ export class MeasurementSystem extends System {
 
   private handleMouseMove(
     worldPosition: THREE.Vector3,
-    shiftKey: boolean,
-    ctrlKey: boolean
+    _shiftKey: boolean,
+    _ctrlKey: boolean
   ): void {
     if (!this.startPoint || !this.previewLine || !worldPosition) return;
 
-    // Apply snapping
-    const snappedPosition = this.applySnapping(worldPosition.clone(), shiftKey, ctrlKey);
+    // Position is already snapped to grid vertex by ThreeCanvas
+    const snappedPosition = worldPosition.clone();
 
     // Update preview line geometry
     const geometry = this.previewLine.geometry as THREE.BufferGeometry;
@@ -306,32 +306,6 @@ export class MeasurementSystem extends System {
 
     // Update preview group with dimension visualization
     this.updatePreviewGroup(this.startPoint, snappedPosition);
-  }
-
-  private applySnapping(
-    position: THREE.Vector3,
-    shiftKey: boolean,
-    ctrlKey: boolean
-  ): THREE.Vector3 {
-    if (!this.startPoint) return position;
-
-    if (shiftKey) {
-      // Snap to 0.5m increments
-      const snapIncrement = 0.5;
-      const direction = position.clone().sub(this.startPoint).normalize();
-      const distance = this.startPoint.distanceTo(position);
-      const snappedDistance = Math.round(distance / snapIncrement) * snapIncrement;
-      return this.startPoint.clone().add(direction.multiplyScalar(snappedDistance));
-    } else if (ctrlKey) {
-      // Snap to 0.1m increments
-      const snapIncrement = 0.1;
-      const direction = position.clone().sub(this.startPoint).normalize();
-      const distance = this.startPoint.distanceTo(position);
-      const snappedDistance = Math.round(distance / snapIncrement) * snapIncrement;
-      return this.startPoint.clone().add(direction.multiplyScalar(snappedDistance));
-    }
-
-    return position;
   }
 
   private createStartPointMarker(position: THREE.Vector3): void {
@@ -458,6 +432,11 @@ export class MeasurementSystem extends System {
   ): THREE.Group {
     const group = new THREE.Group();
 
+    // Clone materials for this measurement so highlighting doesn't affect others
+    const localDimensionLineMaterial = this.dimensionLineMaterial.clone();
+    const localExtensionLineMaterial = this.extensionLineMaterial.clone();
+    const localArrowMaterial = this.arrowMaterial.clone();
+
     // Calculate direction and perpendicular vectors
     const direction = end.clone().sub(start).normalize();
     const perpendicular = new THREE.Vector3(-direction.y, direction.x, 0).normalize();
@@ -467,14 +446,14 @@ export class MeasurementSystem extends System {
     const offsetEnd = end.clone().add(perpendicular.multiplyScalar(DIMENSION_LINE_OFFSET));
 
     // 1. Create extension lines (from points to dimension line)
-    const extensionLine1 = this.createExtensionLine(start, offsetStart, perpendicular);
-    const extensionLine2 = this.createExtensionLine(end, offsetEnd, perpendicular);
+    const extensionLine1 = this.createExtensionLine(start, offsetStart, perpendicular, localExtensionLineMaterial);
+    const extensionLine2 = this.createExtensionLine(end, offsetEnd, perpendicular, localExtensionLineMaterial);
     group.add(extensionLine1);
     group.add(extensionLine2);
 
     // 2. Create arrow heads at both ends
-    const arrow1 = this.createArrowHead(offsetStart, direction);
-    const arrow2 = this.createArrowHead(offsetEnd, direction.clone().negate());
+    const arrow1 = this.createArrowHead(offsetStart, direction, localArrowMaterial);
+    const arrow2 = this.createArrowHead(offsetEnd, direction.clone().negate(), localArrowMaterial);
     group.add(arrow1);
     group.add(arrow2);
 
@@ -482,7 +461,7 @@ export class MeasurementSystem extends System {
     const arrowInset = direction.clone().multiplyScalar(ARROW_LENGTH);
     const lineStart = offsetStart.clone().add(arrowInset);
     const lineEnd = offsetEnd.clone().sub(arrowInset);
-    const dimensionLine = this.createLine(lineStart, lineEnd, this.dimensionLineMaterial);
+    const dimensionLine = this.createLine(lineStart, lineEnd, localDimensionLineMaterial);
     group.add(dimensionLine);
 
     // 4. Create text sprite with distance label
@@ -493,8 +472,8 @@ export class MeasurementSystem extends System {
     group.add(textSprite);
 
     // 5. Add point markers at measured locations
-    const marker1 = this.createPointMarker(start);
-    const marker2 = this.createPointMarker(end);
+    const marker1 = this.createPointMarker(start, localArrowMaterial);
+    const marker2 = this.createPointMarker(end, localArrowMaterial);
     group.add(marker1);
     group.add(marker2);
 
@@ -518,19 +497,21 @@ export class MeasurementSystem extends System {
   private createExtensionLine(
     point: THREE.Vector3,
     offsetPoint: THREE.Vector3,
-    perpendicular: THREE.Vector3
+    perpendicular: THREE.Vector3,
+    material: THREE.LineBasicMaterial
   ): THREE.Line {
     // Start with a gap from the measured point
     const gapStart = point.clone().add(perpendicular.clone().multiplyScalar(EXTENSION_GAP));
     // Extend past the dimension line (overshoot)
     const overshootEnd = offsetPoint.clone().add(perpendicular.clone().multiplyScalar(EXTENSION_OVERSHOOT));
 
-    return this.createLine(gapStart, overshootEnd, this.extensionLineMaterial);
+    return this.createLine(gapStart, overshootEnd, material);
   }
 
   private createArrowHead(
     position: THREE.Vector3,
-    direction: THREE.Vector3
+    direction: THREE.Vector3,
+    material: THREE.MeshBasicMaterial
   ): THREE.Mesh {
     // Create a filled arrow triangle (45-degree angle, 8px length)
     const shape = new THREE.Shape();
@@ -543,7 +524,7 @@ export class MeasurementSystem extends System {
     shape.closePath();
 
     const geometry = new THREE.ShapeGeometry(shape);
-    const mesh = new THREE.Mesh(geometry, this.arrowMaterial);
+    const mesh = new THREE.Mesh(geometry, material);
 
     // Position and rotate to point in the given direction
     mesh.position.copy(position);
@@ -553,9 +534,9 @@ export class MeasurementSystem extends System {
     return mesh;
   }
 
-  private createPointMarker(position: THREE.Vector3): THREE.Mesh {
+  private createPointMarker(position: THREE.Vector3, material: THREE.MeshBasicMaterial): THREE.Mesh {
     const geometry = new THREE.CircleGeometry(0.02, 16);
-    const mesh = new THREE.Mesh(geometry, this.arrowMaterial);
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.position.copy(position);
     return mesh;
   }
@@ -563,8 +544,8 @@ export class MeasurementSystem extends System {
   private createTextSprite(
     text: string,
     position: THREE.Vector3,
-    start: THREE.Vector3,
-    end: THREE.Vector3
+    _start: THREE.Vector3,
+    _end: THREE.Vector3
   ): THREE.Sprite {
     // Create canvas for text rendering
     const canvas = document.createElement('canvas');
@@ -584,36 +565,28 @@ export class MeasurementSystem extends System {
     const padding = TEXT_PADDING * 4; // Scale up padding
     canvas.width = textWidth + padding * 2;
     canvas.height = textHeight + padding * 2;
-    
-    // Calculate line angle for text rotation
-    const angle = this.getLineAngle(start, end);
-    const absAngle = Math.abs(angle);
 
     // Redraw after resize
     context.font = `${fontSize}px ${fontFamily}`;
     
-    // Background
+    // Background with subtle shadow for visibility
     context.fillStyle = TEXT_BG_COLOR;
+    context.shadowColor = 'rgba(0, 0, 0, 0.1)';
+    context.shadowBlur = 4;
+    context.shadowOffsetY = 2;
     context.roundRect(0, 0, canvas.width, canvas.height, 8);
     context.fill();
     
-    // Text
+    // Reset shadow for text
+    context.shadowColor = 'transparent';
+    context.shadowBlur = 0;
+    context.shadowOffsetY = 0;
+    
+    // Text - always horizontal for readability
     context.fillStyle = TEXT_COLOR;
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-
-    // Rotate canvas context for angled lines (30-60 degrees)
-    if (absAngle > 30 && absAngle < 60) {
-      context.save();
-      context.translate(canvas.width / 2, canvas.height / 2);
-      // Rotate text to follow line, but keep readable
-      const textAngle = angle > 0 ? (angle - 90) * (Math.PI / 180) : (angle + 90) * (Math.PI / 180);
-      context.rotate(textAngle);
-      context.fillText(text, 0, 0);
-      context.restore();
-    } else {
-      context.fillText(text, canvas.width / 2, canvas.height / 2);
-    }
+    context.fillText(text, canvas.width / 2, canvas.height / 2);
 
     // Create sprite
     const texture = new THREE.CanvasTexture(canvas);
@@ -633,14 +606,10 @@ export class MeasurementSystem extends System {
     const scale = 0.004; // Adjust based on scene scale
     sprite.scale.set(canvas.width * scale, canvas.height * scale, 1);
     
-    // Position sprite
+    // Position sprite - always above the measurement line
     sprite.position.copy(position);
-
-    // For steep lines (60-90 degrees), position text to the side
-    if (absAngle >= 60) {
-      const sideOffset = new THREE.Vector3(0.1, 0, 0);
-      sprite.position.add(sideOffset);
-    }
+    // Add slight Z offset to ensure label renders above line
+    sprite.position.z += 0.01;
 
     return sprite;
   }
@@ -653,12 +622,45 @@ export class MeasurementSystem extends System {
     return `${distance.toFixed(2)} m`;
   }
 
-  private getLineAngle(start: THREE.Vector3, end: THREE.Vector3): number {
-    // Calculate angle of line from horizontal (in degrees)
-    const dx = end.x - start.x;
-    const dy = end.y - start.y;
-    const angleRad = Math.atan2(dy, dx);
-    return (angleRad * 180) / Math.PI;
+  // ============ UPDATE METHODS ============
+
+  /**
+   * Update a measurement's coordinates and refresh its geometry.
+   */
+  updateMeasurement(
+    id: string,
+    newStartPoint: { x: number; y: number; z: number },
+    newEndPoint: { x: number; y: number; z: number }
+  ): void {
+    const measurement = this.measurements.get(id);
+    if (!measurement || !this.scene) return;
+
+    // Remove old line group from scene
+    this.scene.remove(measurement.lineGroup);
+    this.disposeGroup(measurement.lineGroup);
+
+    // Update points
+    const startVec = new THREE.Vector3(newStartPoint.x, newStartPoint.y, newStartPoint.z);
+    const endVec = new THREE.Vector3(newEndPoint.x, newEndPoint.y, newEndPoint.z);
+
+    // Calculate new distance
+    const distance = this.calculateDistance(startVec, endVec);
+
+    // Create new line group
+    const lineGroup = this.createDimensionLineGroup(startVec, endVec);
+    lineGroup.userData.measurementId = id;
+
+    // Add to scene
+    this.scene.add(lineGroup);
+
+    // Update measurement record
+    measurement.startPoint = startVec;
+    measurement.endPoint = endVec;
+    measurement.distance = distance;
+    measurement.lineGroup = lineGroup;
+
+    // Trigger callback
+    this.onMeasurementsChange?.(this.getMeasurements());
   }
 
   // ============ CLEANUP METHODS ============
@@ -697,14 +699,14 @@ export class MeasurementSystem extends System {
     if (object instanceof THREE.Mesh) {
       object.geometry?.dispose();
       if (object.material instanceof THREE.Material) {
-        // Don't dispose shared materials
-        if (object.material !== this.arrowMaterial && object.material !== this.markerMaterial) {
-          object.material.dispose();
-        }
+        // Materials are cloned per measurement, so dispose them
+        object.material.dispose();
       }
     } else if (object instanceof THREE.Line) {
       object.geometry?.dispose();
-      // Don't dispose shared materials
+      if (object.material instanceof THREE.Material) {
+        object.material.dispose();
+      }
     } else if (object instanceof THREE.Sprite) {
       if (object.material instanceof THREE.SpriteMaterial) {
         object.material.map?.dispose();

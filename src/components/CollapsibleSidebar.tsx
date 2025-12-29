@@ -1,5 +1,5 @@
 // CollapsibleSidebar.tsx - Collapsible sidebar with measurement list
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useState, useRef, useEffect } from 'react';
 import type { Measurement } from '../systems/MeasurementSystem';
 
 export interface CollapsibleSidebarProps {
@@ -11,13 +11,98 @@ export interface CollapsibleSidebarProps {
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
   onHover: (id: string | null) => void;
+  onUpdateMeasurement?: (id: string, startPoint: { x: number; y: number; z: number }, endPoint: { x: number; y: number; z: number }) => void;
 }
 
+// Editable coordinate input component
+const CoordinateInput = memo<{
+  value: number;
+  axis: 'x' | 'y' | 'z';
+  onChange: (value: number) => void;
+}>(({ value, axis, onChange }) => {
+  const [localValue, setLocalValue] = useState(value.toFixed(2));
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Update local value when prop changes (unless we're editing)
+  useEffect(() => {
+    if (document.activeElement !== inputRef.current) {
+      setLocalValue(value.toFixed(2));
+    }
+  }, [value]);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setLocalValue(e.target.value);
+  };
+
+  const handleBlur = () => {
+    const parsed = parseFloat(localValue);
+    if (!isNaN(parsed)) {
+      onChange(parsed);
+    } else {
+      setLocalValue(value.toFixed(2));
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      (e.target as HTMLInputElement).blur();
+    } else if (e.key === 'Escape') {
+      setLocalValue(value.toFixed(2));
+      (e.target as HTMLInputElement).blur();
+    }
+  };
+
+  const axisColors = { x: '#ff4444', y: '#44ff44', z: '#4444ff' };
+
+  return (
+    <div className="coordinate-input-wrapper">
+      <span className="coordinate-axis" style={{ color: axisColors[axis] }}>{axis.toUpperCase()}</span>
+      <input
+        ref={inputRef}
+        type="text"
+        className="coordinate-input"
+        value={localValue}
+        onChange={handleChange}
+        onBlur={handleBlur}
+        onKeyDown={handleKeyDown}
+        onClick={(e) => e.stopPropagation()}
+      />
+    </div>
+  );
+});
+
+CoordinateInput.displayName = 'CoordinateInput';
+
 const CollapsibleSidebar = memo<CollapsibleSidebarProps>(
-  ({ isOpen, onToggle, measurements, selectedId, hoveredId, onSelect, onDelete, onHover }) => {
-    const formatPoint = useCallback((point: { x: number; y: number; z: number }) => {
-      return `(${point.x.toFixed(2)}, ${point.y.toFixed(2)})`;
-    }, []);
+  ({ isOpen, onToggle, measurements, selectedId, hoveredId, onSelect, onDelete, onHover, onUpdateMeasurement }) => {
+    const handleCoordinateChange = useCallback((
+      measurementId: string,
+      pointType: 'start' | 'end',
+      axis: 'x' | 'y' | 'z',
+      value: number
+    ) => {
+      const measurement = measurements.find(m => m.id === measurementId);
+      if (!measurement || !onUpdateMeasurement) return;
+
+      const startPoint = {
+        x: measurement.startPoint.x,
+        y: measurement.startPoint.y,
+        z: measurement.startPoint.z,
+      };
+      const endPoint = {
+        x: measurement.endPoint.x,
+        y: measurement.endPoint.y,
+        z: measurement.endPoint.z,
+      };
+
+      if (pointType === 'start') {
+        startPoint[axis] = value;
+      } else {
+        endPoint[axis] = value;
+      }
+
+      onUpdateMeasurement(measurementId, startPoint, endPoint);
+    }, [measurements, onUpdateMeasurement]);
 
     return (
       <aside className={`collapsible-sidebar ${isOpen ? '' : 'collapsed'}`}>
@@ -85,14 +170,46 @@ const CollapsibleSidebar = memo<CollapsibleSidebarProps>(
                       </svg>
                     </button>
                   </div>
-                  <div className="measurement-details">
-                    <div className="measurement-point">
-                      <span className="point-label">From</span>
-                      <span className="point-value">{formatPoint(measurement.startPoint)}</span>
+                  <div className="measurement-details-3d">
+                    <div className="measurement-point-3d">
+                      <span className="point-label-3d">Start</span>
+                      <div className="coordinates-row">
+                        <CoordinateInput
+                          value={measurement.startPoint.x}
+                          axis="x"
+                          onChange={(v) => handleCoordinateChange(measurement.id, 'start', 'x', v)}
+                        />
+                        <CoordinateInput
+                          value={measurement.startPoint.y}
+                          axis="y"
+                          onChange={(v) => handleCoordinateChange(measurement.id, 'start', 'y', v)}
+                        />
+                        <CoordinateInput
+                          value={measurement.startPoint.z}
+                          axis="z"
+                          onChange={(v) => handleCoordinateChange(measurement.id, 'start', 'z', v)}
+                        />
+                      </div>
                     </div>
-                    <div className="measurement-point">
-                      <span className="point-label">To</span>
-                      <span className="point-value">{formatPoint(measurement.endPoint)}</span>
+                    <div className="measurement-point-3d">
+                      <span className="point-label-3d">End</span>
+                      <div className="coordinates-row">
+                        <CoordinateInput
+                          value={measurement.endPoint.x}
+                          axis="x"
+                          onChange={(v) => handleCoordinateChange(measurement.id, 'end', 'x', v)}
+                        />
+                        <CoordinateInput
+                          value={measurement.endPoint.y}
+                          axis="y"
+                          onChange={(v) => handleCoordinateChange(measurement.id, 'end', 'y', v)}
+                        />
+                        <CoordinateInput
+                          value={measurement.endPoint.z}
+                          axis="z"
+                          onChange={(v) => handleCoordinateChange(measurement.id, 'end', 'z', v)}
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
