@@ -1,6 +1,6 @@
 // App.tsx - Design Studio Measurement Tool
 import { useState, useCallback, useRef, useEffect, useSyncExternalStore } from 'react';
-import { ThreeCanvas, FloatingToolbar, CollapsibleSidebar, GridControls, ObjectLibrarySidebar } from './components';
+import { ThreeCanvas, FloatingToolbar, CollapsibleSidebar, GridControls, ObjectLibrarySidebar, HelpButton } from './components';
 import type { ThreeCanvasHandle } from './components';
 import type { Measurement } from './systems/MeasurementSystem';
 import { toolRegistry } from './systems/ToolRegistry';
@@ -210,6 +210,9 @@ function App() {
         onHover={handleMeasurementHover}
         onUpdateMeasurement={handleUpdateMeasurement}
       />
+
+      {/* Help Button - Top Right */}
+      <HelpButton />
     </div>
   );
 }
